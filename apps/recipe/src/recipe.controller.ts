@@ -9,18 +9,22 @@ import {
   type ListRecipesResponse,
   type Recipe as RecipeDto,
   type RecipeIdRequest,
+  type SetDescriptionRequest,
+  Subjects,
 } from '@recipes/contracts';
 import { requireUserId, rpcError } from '@recipes/contracts/grpc';
+import { MessagingService } from '@recipes/messaging';
 import { type HydratedDocument, isValidObjectId, type Model } from 'mongoose';
- 
+
 import { Recipe } from './recipe.schema.js';
- 
+
 @Controller()
 export class RecipeController {
   constructor(
     @InjectModel(Recipe.name) private readonly recipes: Model<Recipe>,
+    private readonly messaging: MessagingService,
   ) {}
- 
+
   @GrpcMethod('RecipeService', 'CreateRecipe')
   async create(
     request: CreateRecipeRequest,
@@ -30,11 +34,19 @@ export class RecipeController {
     const recipe = await this.recipes.create({
       ...request,
       ownerId: requireUserId(metadata),
+      status: 'pending',
     });
- 
+    // The enricher takes over: the recipe stays `pending` until it answers
+    await this.messaging.publish(Subjects.RecipeCreated, {
+      ingredients: recipe.ingredients,
+      recipeId: recipe.id,
+      steps: recipe.steps,
+      title: recipe.title,
+    });
+
     return toDto(recipe);
   }
- 
+
   @GrpcMethod('RecipeService', 'DeleteRecipe')
   async delete({ id }: RecipeIdRequest, metadata: Metadata): Promise<Empty> {
     const recipe = await this.find(id);
@@ -42,15 +54,15 @@ export class RecipeController {
       throw rpcError(status.PERMISSION_DENIED, 'Not your recipe');
     }
     await recipe.deleteOne();
- 
+
     return {};
   }
- 
+
   @GrpcMethod('RecipeService', 'GetRecipe')
   async get({ id }: RecipeIdRequest): Promise<RecipeDto> {
     return toDto(await this.find(id));
   }
- 
+
   @GrpcMethod('RecipeService', 'ListRecipes')
   async list({ limit }: ListRecipesRequest): Promise<ListRecipesResponse> {
     // Latest first; 0 (the proto default) means "no preference", and 100 at most
@@ -58,25 +70,42 @@ export class RecipeController {
       .find()
       .sort({ createdAt: -1 })
       .limit(Math.min(limit || 50, 100));
- 
+
     return { recipes: recipes.map((recipe) => toDto(recipe)) };
   }
+
+  @GrpcMethod('RecipeService', 'SetDescription')
+  async setDescription({
+    description,
+    id,
+    status,
+  }: SetDescriptionRequest): Promise<Empty> {
+    // A recipe deleted in the meantime simply matches nothing
+    await this.recipes.updateOne(
+      { _id: id },
+      { $set: { status, ...(description ? { description } : {}) } },
+    );
  
+    return {};
+  }
+  
   /** A malformed id is not found either: no CastError, no 500 */
   private async find(id: string) {
     const recipe = isValidObjectId(id) ? await this.recipes.findById(id) : null;
     if (!recipe) throw rpcError(status.NOT_FOUND, 'Recipe not found');
- 
+
     return recipe;
   }
+  
 }
- 
+
 function toDto(recipe: HydratedDocument<Recipe>): RecipeDto {
   return {
     createdAt: recipe.createdAt.toISOString(),
     id: recipe.id,
     ingredients: recipe.ingredients,
     ownerId: recipe.ownerId,
+    status: recipe.status ?? '',
     steps: recipe.steps,
     title: recipe.title,
   };

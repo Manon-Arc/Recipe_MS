@@ -6,6 +6,7 @@ import { MessagingModule } from '@recipes/messaging';
 
 import { config } from './config.js';
 import { LlmClient } from './llm.client.js';
+import { LlmProcessor } from './llm.processor.js';
 
 @Module({
   imports: [
@@ -15,6 +16,6 @@ import { LlmClient } from './llm.client.js';
     BullModule.forRoot({ connection: redisConnection(config.redisUrl) }),
     BullModule.registerQueue({ name: LLM_QUEUE }),
   ],
-  providers: [LlmClient],
+  providers: [LlmClient, LlmProcessor],
 })
 export class AppModule {}

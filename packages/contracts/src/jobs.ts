@@ -29,6 +29,8 @@ export type LlmReplySubject = {
 }[Subject];
 
 export const LLM_JOB_OPTIONS: JobsOptions = {
+  attempts: 3,
+  backoff: { delay: 1000, type: 'exponential' },
   removeOnComplete: { age: 3600 },
   removeOnFail: { age: 24 * 3600 },
 };

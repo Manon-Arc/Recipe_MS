@@ -8,6 +8,7 @@ service RecipeService {
   rpc GetRecipe (RecipeIdRequest) returns (Recipe);
   rpc CreateRecipe (CreateRecipeRequest) returns (Recipe);
   rpc DeleteRecipe (RecipeIdRequest) returns (Empty);
+  rpc SetDescription (SetDescriptionRequest) returns (Empty);
 }
 
 message Recipe {
@@ -17,6 +18,8 @@ message Recipe {
   repeated string ingredients = 4;
   repeated string steps = 5;
   string created_at = 6;
+  string description = 7;
+  string status = 8;
 }
 
 message ListRecipesRequest {
@@ -35,6 +38,12 @@ message CreateRecipeRequest {
   string title = 1;
   repeated string ingredients = 2;
   repeated string steps = 3;
+}
+
+message SetDescriptionRequest {
+  string id = 1;
+  string description = 2;
+  string status = 3;
 }
 
 message Empty {}
