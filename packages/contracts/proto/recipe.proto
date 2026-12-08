@@ -9,12 +9,6 @@ service RecipeService {
   rpc CreateRecipe (CreateRecipeRequest) returns (Recipe);
   rpc DeleteRecipe (RecipeIdRequest) returns (Empty);
 }
-
-enum Status 
-{
-  Pending = 0;
-  Finish = 1;
-}
  
 message Recipe {
   string id = 1;
@@ -23,7 +17,6 @@ message Recipe {
   repeated string ingredients = 4;
   repeated string steps = 5;
   string created_at = 6;
-  string description = 7;
 }
  
 message ListRecipesRequest {
